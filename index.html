@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TableFlow — QR Table Ordering & Kitchen Rail</title>
+<meta name="description" content="TableFlow: scan the table QR, order from a bistro menu, watch your ticket move along the kitchen rail, then split the bill with GST. Demo menu, orders saved in your browser.">
+<meta name="theme-color" content="#123524">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Space+Grotesk:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="chalkboard">
+  <div class="board-inner">
+    <div class="board-top">
+      <span class="est">EST. TODAY · TABLE SERVICE, NO WAITER WAVING</span>
+      <span class="demo-stamp">DEMO MENU</span>
+    </div>
+    <h1 class="logo" aria-label="TableFlow"><span>T</span><span>a</span><span>b</span><span>l</span><span>e</span><span class="logo-red">F</span><span>l</span><span>o</span><span>w</span></h1>
+    <p class="tagline">Scan the table. Order from the card.<br>Watch your ticket ride the brass rail. <em>— kitchen, live.</em></p>
+    <div class="chalk-row" aria-hidden="true">
+      <span>✦ fresh from the tandoor</span><span class="chalk-dot">·</span>
+      <span>✦ GST 5% on the bill</span><span class="chalk-dot">·</span>
+      <span>✦ split it, UPI it</span>
+    </div>
+    <div class="board-stats">
+      <div><b id="statOpen">0</b><span>tickets on rail</span></div>
+      <div><b id="statServed">0</b><span>served</span></div>
+      <div><b id="statTable">T1</b><span>your table</span></div>
+    </div>
+  </div>
+  <div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</header>
+
+<nav class="view-tabs" role="tablist" aria-label="TableFlow views">
+  <button class="view-tab is-active" type="button" role="tab" aria-selected="true" data-view="order">🍽️ Order</button>
+  <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="kitchen">🎟️ Kitchen rail <span class="tab-badge" id="kitchenBadge" hidden>0</span></button>
+  <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="bill">🧾 Bill &amp; split</button>
+</nav>
+
+<main>
+  <!-- ============ ORDER VIEW ============ -->
+  <section class="view is-active" id="view-order" aria-label="Order from the menu">
+    <div class="order-layout">
+      <div class="menu-side">
+        <article class="qr-card reveal">
+          <div class="qr-copy">
+            <p class="kicker">Step 1 · Sit down</p>
+            <h2>Which table are you at?</h2>
+            <div class="table-grid" id="tableGrid" role="group" aria-label="Choose your table"></div>
+            <p class="qr-link-label">Table link encoded in this QR-style code <span>(demo drawing, drawn in your browser)</span></p>
+            <div class="qr-link-row">
+              <code id="tableLink">—</code>
+              <button class="btn btn-ghost btn-small" type="button" id="copyLinkBtn">Copy link</button>
+            </div>
+            <p class="hint" id="copyHint" aria-live="polite"></p>
+          </div>
+          <figure class="qr-figure">
+            <div class="qr-frame"><canvas id="qrCanvas" width="220" height="220" role="img" aria-label="QR-style demo code for the selected table"></canvas></div>
+            <figcaption><b id="qrCaption">TABLE T1</b><span>scan · order · eat</span></figcaption>
+          </figure>
+        </article>
+
+        <div class="menu-head reveal">
+          <div>
+            <p class="kicker">Step 2 · The menu card</p>
+            <h2>Today at the bistro</h2>
+            <p class="sub">Sample menu — prices &amp; dishes are demo data. <span class="veg-key"><i class="veg-dot veg"></i> veg</span> <span class="veg-key"><i class="veg-dot nonveg"></i> non-veg</span></p>
+          </div>
+          <label class="veg-toggle">
+            <input type="checkbox" id="vegOnly">
+            <span class="switch" aria-hidden="true"></span>
+            Veg only
+          </label>
+        </div>
+
+        <div class="cat-chips" id="catChips" role="group" aria-label="Menu categories"></div>
+        <div class="menu-list" id="menuList"></div>
+        <p class="empty-note" id="menuEmpty" hidden>Nothing on the card matches that filter. Try another category.</p>
+      </div>
+
+      <aside class="cart-side">
+        <article class="ticket cart-ticket reveal" aria-label="Your order ticket">
+          <div class="ticket-head">
+            <span class="ticket-no">ORDER TICKET</span>
+            <b id="cartTableLabel">TABLE T1</b>
+          </div>
+          <div class="perf" aria-hidden="true"></div>
+          <div id="cartItems" class="cart-items"></div>
+          <p class="cart-empty" id="cartEmpty">Your ticket is blank.<br>Add something tasty from the card ←</p>
+          <label class="note-label" for="orderNote">Note for the kitchen</label>
+          <input class="note-input" id="orderNote" type="text" maxlength="80" placeholder="e.g. less spicy, no onion, extra butter">
+          <div class="cart-lines">
+            <div><span>Subtotal</span><b id="cartSubtotal">₹0</b></div>
+            <div><span>GST 5% (on bill)</span><b id="cartGst">₹0</b></div>
+            <div class="cart-total"><span>To pay at bill</span><b id="cartTotal">₹0</b></div>
+          </div>
+          <button class="btn btn-red btn-big" type="button" id="placeOrderBtn" disabled>Send ticket to kitchen →</button>
+          <p class="hint" id="orderHint" aria-live="polite"></p>
+          <div class="perf" aria-hidden="true"></div>
+          <p class="ticket-foot">TableFlow demo · no real kitchen is listening (yet)</p>
+        </article>
+
+        <article class="my-orders reveal" aria-label="Your table's orders">
+          <h3>Your table's tickets</h3>
+          <div id="myOrders"></div>
+          <p class="empty-note" id="myOrdersEmpty">No tickets yet for this table. Place an order and it will hang on the rail.</p>
+        </article>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ KITCHEN VIEW ============ -->
+  <section class="view" id="view-kitchen" aria-label="Kitchen ticket rail">
+    <div class="kitchen-head reveal">
+      <div>
+        <p class="kicker">Step 3 · The pass</p>
+        <h2>Kitchen rail — live tickets</h2>
+        <p class="sub">Every ticket moves <b>New → Preparing → Ready → Served</b>. Tap the brass button to fire the next stage, or let the demo timer run the kitchen.</p>
+      </div>
+      <div class="kitchen-controls">
+        <label class="veg-toggle">
+          <input type="checkbox" id="autoTimer">
+          <span class="switch" aria-hidden="true"></span>
+          Auto demo timer
+        </label>
+        <button class="btn btn-ghost btn-small" type="button" id="demoOrderBtn">+ Load demo ticket</button>
+        <button class="btn btn-ghost btn-small danger" type="button" id="clearServedBtn">Clear served</button>
+      </div>
+    </div>
+    <p class="hint" id="kitchenHint" aria-live="polite"></p>
+    <div class="rail-board" id="railBoard"></div>
+  </section>
+
+  <!-- ============ BILL VIEW ============ -->
+  <section class="view" id="view-bill" aria-label="Bill and split">
+    <div class="bill-layout">
+      <article class="ticket bill-ticket reveal" aria-label="Bill">
+        <div class="ticket-head">
+          <span class="ticket-no">BILL</span>
+          <b id="billTableLabel">TABLE T1</b>
+        </div>
+        <div class="perf" aria-hidden="true"></div>
+        <label class="note-label" for="billTableSelect">Bill for table</label>
+        <select class="note-input" id="billTableSelect"></select>
+        <div id="billItems" class="bill-items"></div>
+        <p class="cart-empty" id="billEmpty">Nothing ordered at this table yet — the bill is a blank ticket.</p>
+        <div class="cart-lines">
+          <div><span>Subtotal</span><b id="billSubtotal">₹0</b></div>
+          <div><span>CGST 2.5%</span><b id="billCgst">₹0</b></div>
+          <div><span>SGST 2.5%</span><b id="billSgst">₹0</b></div>
+          <div class="cart-total"><span>Total (GST 5% incl.)</span><b id="billTotal">₹0</b></div>
+        </div>
+        <div class="split-box">
+          <label for="splitCount">Split between</label>
+          <div class="stepper">
+            <button type="button" id="splitMinus" aria-label="One fewer person">−</button>
+            <b id="splitCountLabel">2 people</b>
+            <button type="button" id="splitPlus" aria-label="One more person">+</button>
+          </div>
+          <p class="split-result"><span id="splitEach">₹0</span> per person</p>
+        </div>
+        <div class="perf" aria-hidden="true"></div>
+        <p class="ticket-foot" id="billStatus">Unpaid · demo bill</p>
+      </article>
+
+      <article class="upi-card reveal" aria-label="Pay by UPI demo">
+        <p class="kicker">Step 4 · Pay</p>
+        <h2>UPI <span class="demo-tag">DEMO — do not pay</span></h2>
+        <p class="sub">A demo UPI intent for this table's total. The code below is a QR-style drawing generated in your browser; the payee is a placeholder, so no real money can move.</p>
+        <figure class="qr-figure upi-figure">
+          <div class="qr-frame"><canvas id="upiCanvas" width="220" height="220" role="img" aria-label="QR-style demo UPI code"></canvas></div>
+          <figcaption><b id="upiAmount">₹0</b><span>demo@upi · TableFlow</span></figcaption>
+        </figure>
+        <div class="qr-link-row">
+          <code id="upiLink">—</code>
+          <button class="btn btn-ghost btn-small" type="button" id="copyUpiBtn">Copy</button>
+        </div>
+        <div class="bill-actions">
+          <button class="btn btn-red" type="button" id="markPaidBtn">Mark table paid ✓</button>
+          <button class="btn btn-ghost" type="button" id="printBillBtn">Print bill</button>
+        </div>
+        <p class="hint" id="billHint" aria-live="polite"></p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<div class="cart-bar" id="cartBar" hidden>
+  <span id="cartBarText">0 items</span>
+  <button class="btn btn-red" type="button" id="cartBarBtn">View ticket · ₹0</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<footer>
+  <p><b>TableFlow</b> — QR table ordering, kitchen rail &amp; GST bill split. Sample menu labelled demo; orders live only in your browser (localStorage).</p>
+  <p class="foot-small">Built by Siddhesh Mahadik · project #83 toward 100 live projects</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="app.js"></script>
+<script src="gsap-enhance.js"></script>
+</body>
+</html>
